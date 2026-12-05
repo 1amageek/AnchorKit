@@ -1,4 +1,7 @@
 import QuartzCore
+#if os(macOS)
+import AppKit
+#endif
 
 /// Drives spring-based position animation on the main thread using CADisplayLink.
 ///
@@ -45,7 +48,17 @@ final class SpringPositionAnimator {
 
         let proxy = DisplayLinkProxy()
         proxy.animator = self
+        #if os(macOS)
+        // macOS has no `CADisplayLink(target:selector:)`; a display link comes from a screen.
+        guard let link = NSScreen.main?.displayLink(target: proxy, selector: #selector(DisplayLinkProxy.step(_:))) else {
+            // No screen to pace frames: the view goes to its target without animating.
+            onUpdate(target)
+            stop()
+            return
+        }
+        #else
         let link = CADisplayLink(target: proxy, selector: #selector(DisplayLinkProxy.step(_:)))
+        #endif
         link.add(to: .main, forMode: .common)
         self.proxy = proxy
         self.displayLink = link
